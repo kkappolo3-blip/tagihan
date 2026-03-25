@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pengelola Catatan Tagihan - Portable</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .card { transition: all 0.3s ease; }
+        .card:hover { transform: translateY(-2px); }
+        .status-badge { @apply px-2 py-0.5 rounded-full text-xs font-semibold; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen pb-20">
+
+    <div class="max-w-4xl mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-800">Tagihan Milenial</h1>
+                <p class="text-gray-500">Portable Lokal V2.3.20 (Versi Gibikey)</p>
+            </div>
+            <button onclick="openModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl font-semibold flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95">
+                <i class="fas fa-plus"></i> Tambah Tagihan
+            </button>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 card">
+                <p class="text-sm text-gray-500 font-medium">Total Tagihan</p>
+                <h3 id="totalAmount" class="text-2xl font-bold text-gray-800">Rp 0</h3>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 card">
+                <p class="text-sm text-green-600 font-medium">Sudah Dibayar</p>
+                <h3 id="paidAmount" class="text-2xl font-bold text-green-600">Rp 0</h3>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 card">
+                <p class="text-sm text-orange-600 font-medium">Belum Dibayar</p>
+                <h3 id="unpaidAmount" class="text-2xl font-bold text-orange-600">Rp 0</h3>
+            </div>
+        </div>
+
+        <!-- Section: Recurring Bills -->
+        <div class="mb-8">
+            <div class="flex items-center gap-2 mb-4">
+                <i class="fas fa-redo text-blue-600"></i>
+                <h2 class="font-bold text-gray-800 text-xl">Tagihan Berulang</h2>
+            </div>
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                <div id="recurringList" class="divide-y divide-gray-100">
+                    <!-- Recurring bills injected here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Section: One-time Bills -->
+        <div class="mb-8">
+            <div class="flex items-center gap-2 mb-4">
+                <i class="fas fa-credit-card text-blue-600"></i>
+                <h2 class="font-bold text-gray-800 text-xl">Tagihan Sekali Bayar</h2>
+            </div>
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                <div id="oneTimeList" class="divide-y divide-gray-100">
+                    <!-- One-time bills injected here -->
+                </div>
+            </div>
+        </div>
+        
+        <div id="emptyState" class="hidden py-20 text-center bg-white rounded-2xl border border-dashed border-gray-300">
+            <div class="bg-gray-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-file-invoice text-gray-400 text-2xl"></i>
+            </div>
+            <p class="text-gray-500">Belum ada catatan tagihan.</p>
+        </div>
+    </div>
+
+    <!-- Modal Form -->
+    <div id="billModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex justify-between items-center mb-6">
+                <h3 id="modalTitle" class="text-xl font-bold text-gray-800">Tambah Tagihan</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <form id="billForm" onsubmit="saveBill(event)" class="space-y-4">
+                <input type="hidden" id="editId">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nama Tagihan</label>
+                    <input type="text" id="billName" required placeholder="Contoh: Listrik, Netflix, Kos" class="w-full px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Nominal (Rp)</label>
+                        <input type="number" id="billAmount" required placeholder="0" class="w-full px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Jatuh Tempo</label>
+                        <input type="date" id="billDueDate" required class="w-full px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Tipe Tagihan</label>
+                    <div class="flex gap-4">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="radio" name="billType" value="one-time" checked onchange="toggleInterval(false)" class="text-blue-600 focus:ring-blue-500">
+                            <span class="text-sm text-gray-700">Sekali Bayar</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="radio" name="billType" value="recurring" onchange="toggleInterval(true)" class="text-blue-600 focus:ring-blue-500">
+                            <span class="text-sm text-gray-700">Berulang</span>
+                        </label>
+                    </div>
+                </div>
+                <div id="intervalSection" class="hidden">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Interval</label>
+                    <select id="billInterval" class="w-full px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        <option value="Bulanan">Bulanan</option>
+                        <option value="Mingguan">Mingguan</option>
+                        <option value="Tahunan">Tahunan</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Kategori</label>
+                    <select id="billCategory" class="w-full px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        <option value="Utilitas">Utilitas (Listrik/Air)</option>
+                        <option value="Hiburan">Hiburan (Subscription)</option>
+                        <option value="Hunian">Hunian (Kos/Sewa)</option>
+                        <option value="Lainnya">Lainnya</option>
+                    </select>
+                </div>
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeModal()" class="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-xl font-semibold hover:bg-gray-200 transition-colors">Batal</button>
+                    <button type="submit" class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 shadow-md transition-all">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notification Container -->
+    <div id="toast" class="fixed bottom-8 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-full text-sm font-medium shadow-2xl opacity-0 transition-opacity pointer-events-none z-50">
+        Pesan di sini
+    </div>
+
+    <script>
+        let bills = JSON.parse(localStorage.getItem('portable_bills')) || [];
+        let editingId = null;
+
+        const recurringList = document.getElementById('recurringList');
+        const oneTimeList = document.getElementById('oneTimeList');
+        const emptyState = document.getElementById('emptyState');
+        const modal = document.getElementById('billModal');
+
+        function formatCurrency(num) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(num);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.classList.replace('opacity-0', 'opacity-100');
+            setTimeout(() => toast.classList.replace('opacity-100', 'opacity-0'), 3000);
+        }
+
+        function toggleInterval(show) {
+            document.getElementById('intervalSection').classList.toggle('hidden', !show);
+        }
+
+        function openModal(id = null) {
+            editingId = id;
+            if (id) {
+                const bill = bills.find(b => b.id === id);
+                document.getElementById('modalTitle').innerText = 'Edit Tagihan';
+                document.getElementById('billName').value = bill.name;
+                document.getElementById('billAmount').value = bill.amount;
+                document.getElementById('billDueDate').value = bill.dueDate;
+                document.getElementById('billCategory').value = bill.category;
+                const radios = document.getElementsByName('billType');
+                radios[bill.isRecurring ? 1 : 0].checked = true;
+                toggleInterval(bill.isRecurring);
+                if(bill.isRecurring) document.getElementById('billInterval').value = bill.interval;
+            } else {
+                document.getElementById('modalTitle').innerText = 'Tambah Tagihan';
+                document.getElementById('billForm').reset();
+                toggleInterval(false);
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            modal.classList.add('hidden');
+            editingId = null;
+        }
+
+        function saveBill(e) {
+            e.preventDefault();
+            const name = document.getElementById('billName').value;
+            const amount = parseFloat(document.getElementById('billAmount').value);
+            const dueDate = document.getElementById('billDueDate').value;
+            const category = document.getElementById('billCategory').value;
+            const isRecurring = document.querySelector('input[name="billType"]:checked').value === 'recurring';
+            const interval = isRecurring ? document.getElementById('billInterval').value : null;
+
+            if (editingId) {
+                bills = bills.map(b => b.id === editingId ? { ...b, name, amount, dueDate, category, isRecurring, interval } : b);
+                showToast('Tagihan diperbarui');
+            } else {
+                bills.push({
+                    id: Date.now().toString(),
+                    name, amount, dueDate, category, isRecurring, interval,
+                    paid: false
+                });
+                showToast('Tagihan ditambahkan');
+            }
+
+            localStorage.setItem('portable_bills', JSON.stringify(bills));
+            closeModal();
+            render();
+        }
+
+        function deleteBill(id) {
+            if (confirm('Hapus tagihan ini?')) {
+                bills = bills.filter(b => b.id !== id);
+                localStorage.setItem('portable_bills', JSON.stringify(bills));
+                render();
+                showToast('Tagihan dihapus');
+            }
+        }
+
+        function togglePaid(id) {
+            bills = bills.map(b => b.id === id ? { ...b, paid: !b.paid } : b);
+            localStorage.setItem('portable_bills', JSON.stringify(bills));
+            render();
+        }
+
+        function getStatusInfo(dueDate, isPaid) {
+            if (isPaid) return { label: 'Lunas', color: 'bg-green-100 text-green-700', icon: 'fa-check-circle' };
+            const today = new Date(); today.setHours(0,0,0,0);
+            const due = new Date(dueDate);
+            const diffDays = Math.ceil((due - today) / (1000 * 60 * 60 * 24));
+
+            if (diffDays < 0) return { label: `Telat ${Math.abs(diffDays)} Hari`, color: 'bg-red-100 text-red-700', icon: 'fa-exclamation-triangle' };
+            if (diffDays <= 3) return { label: `H-${diffDays}`, color: 'bg-orange-100 text-orange-700', icon: 'fa-clock' };
+            return { label: `${diffDays} Hari Lagi`, color: 'bg-blue-50 text-blue-600', icon: 'fa-calendar' };
+        }
+
+        function render() {
+            const total = bills.reduce((sum, b) => sum + b.amount, 0);
+            const paid = bills.filter(b => b.paid).reduce((sum, b) => sum + b.amount, 0);
+            document.getElementById('totalAmount').innerText = formatCurrency(total);
+            document.getElementById('paidAmount').innerText = formatCurrency(paid);
+            document.getElementById('unpaidAmount').innerText = formatCurrency(total - paid);
+
+            const recurring = bills.filter(b => b.isRecurring).sort((a,b) => new Date(a.dueDate) - new Date(b.dueDate));
+            const oneTime = bills.filter(b => !b.isRecurring).sort((a,b) => new Date(a.dueDate) - new Date(b.dueDate));
+
+            const mapper = bill => {
+                const status = getStatusInfo(bill.dueDate, bill.paid);
+                return `
+                    <div class="p-4 flex items-center justify-between hover:bg-gray-50 transition-colors">
+                        <div class="flex items-center gap-4">
+                            <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
+                                <i class="fas ${bill.isRecurring ? 'fa-redo' : 'fa-receipt'}"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-gray-800">${bill.name}</h4>
+                                <div class="flex items-center gap-2 mt-1">
+                                    <span class="status-badge ${status.color}">
+                                        <i class="fas ${status.icon} mr-1"></i> ${status.label}
+                                    </span>
+                                    <span class="text-xs text-gray-400">${bill.category} ${bill.interval ? '• ' + bill.interval : ''}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-6">
+                            <div class="text-right">
+                                <p class="font-bold text-gray-800">${formatCurrency(bill.amount)}</p>
+                                <p class="text-xs text-gray-400">${new Date(bill.dueDate).toLocaleDateString('id-ID', {day:'numeric', month:'short'})}</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="togglePaid('${bill.id}')" class="p-2 ${bill.paid ? 'text-green-600 bg-green-50' : 'text-gray-400 bg-gray-50'} hover:bg-gray-200 rounded-lg transition-colors">
+                                    <i class="fas fa-check"></i>
+                                </button>
+                                <button onclick="openModal('${bill.id}')" class="p-2 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button onclick="deleteBill('${bill.id}')" class="p-2 text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            };
+
+            recurringList.innerHTML = recurring.length ? recurring.map(mapper).join('') : '<p class="p-6 text-center text-gray-400">Tidak ada tagihan berulang.</p>';
+            oneTimeList.innerHTML = oneTime.length ? oneTime.map(mapper).join('') : '<p class="p-6 text-center text-gray-400">Tidak ada tagihan sekali bayar.</p>';
+            emptyState.classList.toggle('hidden', bills.length > 0);
+        }
+
+        // Initial Seed
+        if(bills.length === 0) {
+            const today = new Date().toISOString().split('T')[0];
+            bills = [
+                { id: '1', name: 'Netflix', amount: 186000, dueDate: today, category: 'Hiburan', isRecurring: true, interval: 'Bulanan', paid: true },
+                { id: '2', name: 'Listrik PLN', amount: 450000, dueDate: today, category: 'Utilitas', isRecurring: true, interval: 'Bulanan', paid: false }
+            ];
+            localStorage.setItem('portable_bills', JSON.stringify(bills));
+        }
+
+        render();
+    </script>
+</body>
+</html>
